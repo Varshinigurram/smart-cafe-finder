@@ -18,8 +18,8 @@ api.interceptors.response.use(
 );
 
 export const cafeApi = {
-  getNearby: (lat, lng, radius = 1500, keyword = '', useCase = '') =>
-    api.get('/cafes/nearby', { params: { lat, lng, radius, keyword, useCase } }),
+  getNearby: (lat, lng, radius = 1500, keyword = '', useCase = '', pagetoken = '') =>
+    api.get('/cafes/nearby', { params: { lat, lng, radius, keyword, useCase, pagetoken } }),
 
   getDetails: (placeId, lat, lng) =>
     api.get(`/cafes/details/${placeId}`, { params: { lat, lng } }),

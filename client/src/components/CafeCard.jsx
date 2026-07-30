@@ -1,17 +1,32 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useState, useRef } from 'react';
 import { useApp } from '../context/AppContext';
+import { getPriceLabel, highlightText } from '../utils/helpers';
 
 const FALLBACK_IMG =
   'https://images.unsplash.com/photo-1554118811-1e0d58224f24?auto=format&fit=crop&w=400&q=80';
 
-function CafeCard({ cafe }) {
-  const { setSelectedCafe, favoritePlaceIds, toggleFavorite, activeMode } = useApp();
+function CafeCard({ cafe, compact, onHover, style }) {
+  const { setSelectedCafe, favoritePlaceIds, toggleFavorite, activeMode, highlightedMarkerId, searchQuery } = useApp();
+  const [animClass, setAnimClass] = useState('');
+  const [sparkles, setSparkles] = useState([]);
+  const cardRef = useRef(null);
+
+  const nameParts = highlightText(cafe.name, searchQuery);
 
   const isFav = favoritePlaceIds.has(cafe.placeId);
+  const isHighlighted = highlightedMarkerId === cafe.placeId;
   const photoUrl = cafe.photo || FALLBACK_IMG;
   const modeKey = activeMode?.toLowerCase();
   const modeScore = cafe.scores?.[modeKey];
   const modeEmoji = { study: '📚', work: '💻', chill: '🍷' }[modeKey] || '';
+  const priceInfo = getPriceLabel(cafe.priceLevel);
+
+  const distanceLabel =
+    cafe.distance !== null && cafe.distance !== undefined
+      ? cafe.distance < 1
+        ? `${Math.round(cafe.distance * 1000)}m`
+        : `${cafe.distance.toFixed(1)}km`
+      : null;
 
   const handleCardClick = useCallback(() => {
     setSelectedCafe(cafe);
@@ -20,145 +35,172 @@ function CafeCard({ cafe }) {
   const handleFavClick = useCallback(
     (e) => {
       e.stopPropagation();
+      // Trigger pop animation
+      setAnimClass(isFav ? 'heartDeflate' : 'heartPop');
+      setTimeout(() => setAnimClass(''), 400);
       toggleFavorite(cafe);
     },
-    [cafe, toggleFavorite]
+    [cafe, toggleFavorite, isFav]
   );
 
-  // Format distance
-  const distanceLabel =
-    cafe.distance !== null && cafe.distance !== undefined
-      ? cafe.distance < 1
-        ? `${Math.round(cafe.distance * 1000)}m`
-        : `${cafe.distance.toFixed(1)}km`
-      : null;
+  const handleMouseEnter = useCallback(() => {
+    onHover?.(cafe.placeId);
+    // Generate sparkles
+    const newSparkles = [];
+    for (let i = 0; i < 5; i++) {
+      const angle = (i / 5) * Math.PI * 2;
+      const dist = 20 + Math.random() * 15;
+      newSparkles.push({
+        id: Date.now() + i,
+        tx: Math.cos(angle) * dist,
+        ty: Math.sin(angle) * dist,
+      });
+    }
+    setSparkles(newSparkles);
+  }, [cafe.placeId, onHover]);
 
-  return (
-    <div
-      className="card flex-col animate-fade-in"
-      style={{ overflow: 'hidden', cursor: 'pointer', marginBottom: 14 }}
-      onClick={handleCardClick}
-    >
-      {/* Photo */}
-      <div style={{ position: 'relative', height: 140, width: '100%', flexShrink: 0 }}>
+  const handleMouseLeave = useCallback(() => {
+    onHover?.(null);
+    setSparkles([]);
+  }, [onHover]);
+
+  // ── Compact List View (56px row) ──
+  if (compact) {
+    return (
+      <div
+        className={`cafe-row ${isHighlighted ? 'highlighted' : ''}`}
+        onClick={handleCardClick}
+        onMouseEnter={handleMouseEnter}
+        onMouseLeave={handleMouseLeave}
+        style={style}
+      >
         <img
           src={photoUrl}
           alt={cafe.name}
           loading="lazy"
-          style={{
-            width: '100%',
-            height: '100%',
-            objectFit: 'cover',
-            display: 'block',
-          }}
-          onError={(e) => {
-            e.target.src = FALLBACK_IMG;
-          }}
+          className="cafe-row-thumb"
+          onError={(e) => { e.target.src = FALLBACK_IMG; }}
         />
-
-        {/* Favorite button */}
-        <button
-          className="btn-icon"
-          onClick={handleFavClick}
-          title={isFav ? 'Remove from favorites' : 'Save to favorites'}
-          style={{
-            position: 'absolute',
-            top: 8,
-            right: 8,
-            background: 'rgba(0,0,0,0.55)',
-            backdropFilter: 'blur(4px)',
-            color: isFav ? '#e05c5c' : 'white',
-            fontSize: '1rem',
-          }}
-        >
-          {isFav ? '♥' : '♡'}
-        </button>
-
-        {/* Distance badge */}
-        {distanceLabel && (
-          <div
-            className="badge badge-amber"
-            style={{ position: 'absolute', bottom: 8, left: 8 }}
-          >
-            📍 {distanceLabel}
-          </div>
-        )}
-
-        {/* Use-case score badge (only when a mode is active) */}
-        {modeScore !== undefined && (
-          <div
-            style={{
-              position: 'absolute',
-              bottom: 8,
-              right: 8,
-              background: 'rgba(26, 10, 0, 0.85)',
-              border: '1px solid var(--amber)',
-              borderRadius: 'var(--radius-full)',
-              padding: '2px 8px',
-              fontSize: '0.68rem',
-              fontWeight: 700,
-              color: 'var(--amber)',
-              backdropFilter: 'blur(4px)',
-            }}
-          >
-            {modeEmoji} {modeScore}
-          </div>
-        )}
-      </div>
-
-      {/* Card body */}
-      <div className="p-16" style={{ flex: 1 }}>
-        <h3
-          className="truncate"
-          style={{ marginBottom: 6, fontSize: '0.95rem', color: 'var(--espresso)' }}
-        >
-          {cafe.name}
-        </h3>
-
-        {/* Rating + price */}
-        <div
-          className="flex items-center justify-between"
-          style={{ marginBottom: 8 }}
-        >
-          <div className="flex items-center gap-8">
-            <span className="stars" style={{ fontSize: '0.8rem' }}>
-              {'★'.repeat(Math.round(cafe.rating || 0))}
-              <span style={{ color: 'var(--brown-light)' }}>
-                {'★'.repeat(5 - Math.round(cafe.rating || 0))}
-              </span>
-            </span>
-            <span className="text-xs" style={{ color: 'var(--brown-mid)' }}>
-              ({cafe.userRatingsTotal || 0})
-            </span>
-          </div>
-          <div className="price-dots">
-            {[1, 2, 3, 4].map((l) => (
-              <div
-                key={l}
-                className={`price-dot ${l <= (cafe.priceLevel || 1) ? 'active' : 'inactive'}`}
-              />
-            ))}
-          </div>
-        </div>
-
-        {/* Status + address */}
-        <div className="flex items-center gap-8 text-xs">
-          {cafe.openNow === true ? (
-            <span className="badge badge-green">Open</span>
-          ) : cafe.openNow === false ? (
-            <span className="badge badge-red">Closed</span>
-          ) : null}
-          <span
-            className="truncate flex-1"
-            style={{ color: 'var(--brown-mid)', fontSize: '0.75rem' }}
-          >
-            {cafe.vicinity}
+        <span className="cafe-row-name">
+          {nameParts.map((part, i) =>
+            part.isMatch ? <strong key={i} style={{ color: 'var(--amber)' }}>{part.text}</strong> : <span key={i}>{part.text}</span>
+          )}
+        </span>
+        <div className="cafe-row-meta">
+          <span className="stars" style={{ fontSize: '0.65rem' }}>
+            {'★'.repeat(Math.round(cafe.rating || 0))}
           </span>
+          <span style={{ opacity: 0.7 }}>{cafe.rating?.toFixed(1)}</span>
+          {distanceLabel && (
+            <span style={{ opacity: 0.7 }}>· {distanceLabel}</span>
+          )}
+          {cafe.openNow === true && (
+            <span className="badge badge-green" style={{ fontSize: '0.5rem', padding: '1px 4px' }}>●</span>
+          )}
+          {cafe.openNow === false && (
+            <span className="badge badge-red" style={{ fontSize: '0.5rem', padding: '1px 4px' }}>●</span>
+          )}
+          {modeScore !== undefined && (
+            <span style={{
+              fontSize: '0.6rem', fontWeight: 700, color: 'var(--amber)',
+              background: 'var(--amber-glow)', padding: '1px 5px', borderRadius: 4,
+            }}>
+              {modeEmoji}{modeScore}
+            </span>
+          )}
+        </div>
+      <button
+        className={`cafe-card-heart ${isFav ? 'favorited' : ''} ${animClass}`}
+        onClick={handleFavClick}
+        title={isFav ? 'Remove from favorites' : 'Save to favorites'}
+        style={{ position: 'static', width: 24, height: 24, fontSize: '0.85rem' }}
+      >
+        {isFav ? '♥' : '♡'}
+      </button>
+    </div>
+  );
+  }
+
+  // ── Horizontal Card View (100px max) ──
+  return (
+    <div
+      ref={cardRef}
+      className={`cafe-card ${isHighlighted ? 'highlighted' : ''}`}
+      onClick={handleCardClick}
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
+      style={style}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => { if (e.key === 'Enter') handleCardClick(); }}
+    >
+      {/* Sparkle particles */}
+      {sparkles.length > 0 && (
+        <div className="sparkle-container">
+          {sparkles.map(s => (
+            <div
+              key={s.id}
+              className="sparkle-dot"
+              style={{ '--tx': `${s.tx}px`, '--ty': `${s.ty}px`, top: '50%', left: '50%' }}
+            />
+          ))}
+        </div>
+      )}
+      <img
+        src={photoUrl}
+        alt={cafe.name}
+        loading="lazy"
+        className="cafe-card-photo"
+        onError={(e) => { e.target.src = FALLBACK_IMG; }}
+      />
+
+      <div className="cafe-card-body">
+        <div className="flex items-center gap-8">
+          <span className="cafe-card-name">
+            {nameParts.map((part, i) =>
+              part.isMatch ? <strong key={i} style={{ color: 'var(--amber)' }}>{part.text}</strong> : <span key={i}>{part.text}</span>
+            )}
+          </span>
+          {cafe.openNow === true && (
+            <span className="badge badge-green" style={{ flexShrink: 0, fontSize: '0.55rem', padding: '1px 5px' }}>● Open</span>
+          )}
+          {cafe.openNow === false && (
+            <span className="badge badge-red" style={{ flexShrink: 0, fontSize: '0.55rem', padding: '1px 5px' }}>● Closed</span>
+          )}
+        </div>
+
+        <div className="cafe-card-meta">
+          <span className="stars">
+            {'★'.repeat(Math.round(cafe.rating || 0))}
+            <span style={{ color: 'var(--brown-mid)' }}>
+              {'★'.repeat(5 - Math.round(cafe.rating || 0))}
+            </span>
+          </span>
+          <span>({cafe.userRatingsTotal || 0})</span>
+          {distanceLabel && <span>· 📍 {distanceLabel}</span>}
+        </div>
+
+        <div className="cafe-card-footer">
+          <span style={{ color: priceInfo.colorToken, fontWeight: 600 }}>
+            {priceInfo.emoji} {priceInfo.label}
+          </span>
+          {activeMode && modeScore !== undefined && (
+            <div className="cafe-card-score-badges">
+              <span className="cafe-card-score-badge">{modeEmoji} {modeScore}</span>
+            </div>
+          )}
         </div>
       </div>
+
+      <button
+        className={`cafe-card-heart ${isFav ? 'favorited' : ''} ${animClass}`}
+        onClick={handleFavClick}
+        title={isFav ? 'Remove from favorites' : 'Save to favorites'}
+      >
+        {isFav ? '♥' : '♡'}
+      </button>
     </div>
   );
 }
 
-// React.memo prevents re-renders when parent re-renders but this cafe hasn't changed
 export default React.memo(CafeCard);

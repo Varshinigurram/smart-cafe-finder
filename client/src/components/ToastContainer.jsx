@@ -8,9 +8,9 @@ const TOAST_ICONS = {
 };
 
 const TOAST_COLORS = {
-  success: { bg: 'rgba(26, 10, 0, 0.95)', border: 'var(--amber)', accent: 'var(--amber)' },
-  error: { bg: 'rgba(50, 10, 10, 0.95)', border: '#e05c5c', accent: '#e05c5c' },
-  info: { bg: 'rgba(26, 10, 0, 0.95)', border: 'var(--brown-light)', accent: 'var(--cream)' },
+  success: { border: 'var(--green)', accent: 'var(--green)' },
+  error: { border: 'var(--red)', accent: 'var(--red)' },
+  info: { border: 'var(--amber)', accent: 'var(--amber)' },
 };
 
 function Toast({ toast, onDismiss }) {
@@ -22,23 +22,7 @@ function Toast({ toast, onDismiss }) {
   }, [toast.id, onDismiss]);
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 12,
-        padding: '12px 16px',
-        background: colors.bg,
-        border: `1px solid ${colors.border}`,
-        borderRadius: 'var(--radius-md)',
-        boxShadow: 'var(--shadow-lg)',
-        backdropFilter: 'var(--glass-blur)',
-        maxWidth: 320,
-        animation: 'popIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)',
-        cursor: 'pointer',
-      }}
-      onClick={() => onDismiss(toast.id)}
-    >
+    <div className={`toast ${toast.type}`} style={{ position: 'relative', overflow: 'hidden' }} onClick={() => onDismiss(toast.id)}>
       <span
         style={{
           width: 24,
@@ -60,6 +44,13 @@ function Toast({ toast, onDismiss }) {
       <span style={{ fontSize: '0.85rem', color: 'var(--cream)', flex: 1, lineHeight: 1.4 }}>
         {toast.message}
       </span>
+      {/* Animated progress bar */}
+      <div 
+        className="toast-progress" 
+        style={{ 
+          background: `linear-gradient(90deg, ${colors.accent}, ${colors.accent}88)`,
+        }} 
+      />
     </div>
   );
 }
@@ -70,22 +61,9 @@ export default function ToastContainer() {
   if (!toasts || toasts.length === 0) return null;
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        bottom: 24,
-        right: 24,
-        zIndex: 9999,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 10,
-        pointerEvents: 'none',
-      }}
-    >
+    <div className="toast-container">
       {toasts.map((toast) => (
-        <div key={toast.id} style={{ pointerEvents: 'auto' }}>
-          <Toast toast={toast} onDismiss={dismissToast} />
-        </div>
+        <Toast key={toast.id} toast={toast} onDismiss={dismissToast} />
       ))}
     </div>
   );

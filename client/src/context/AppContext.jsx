@@ -8,6 +8,7 @@ const API_BASE = '/api';
 export function AppProvider({ children }) {
   // Location & map
   const [location, setLocation] = useState(null);
+  const [searchLocation, setSearchLocation] = useState(null);
   const [mapCenter, setMapCenter] = useState(null);
 
   // Cafes
@@ -17,12 +18,25 @@ export function AppProvider({ children }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [nextPageToken, setNextPageToken] = useState(null);
+
+  // View Mode
+  const [viewMode, setViewMode] = useState('compact'); // 'compact' | 'card'
 
   // Mode
-  const [activeMode, setActiveMode] = useState('Study'); // Study | Work | Chill
+  const [activeMode, setActiveMode] = useState(null); // null | 'Study' | 'Work' | 'Chill'
 
   // Panels
   const [activePanel, setActivePanel] = useState(null); // 'favorites' | 'saved-locations' | null
+
+  // Favorites inline view (Issue 3)
+  const [showingFavorites, setShowingFavorites] = useState(false);
+
+  // Map marker sync (Issue 2)
+  const [highlightedMarkerId, setHighlightedMarkerId] = useState(null);
+
+  // Mobile menu
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Favorites
   const [favorites, setFavorites] = useState([]);
@@ -77,7 +91,6 @@ export function AppProvider({ children }) {
   const showToast = useCallback((message, type = 'info') => {
     const id = ++toastIdRef.current;
     setToasts((prev) => [...prev, { id, message, type }]);
-    // Auto-dismiss after 3.5s (extra buffer over Toast component's 3s)
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 3500);
@@ -165,6 +178,8 @@ export function AppProvider({ children }) {
         // Location
         location,
         setLocation,
+        searchLocation,
+        setSearchLocation,
         mapCenter,
         setMapCenter,
 
@@ -181,6 +196,12 @@ export function AppProvider({ children }) {
         setError,
         searchQuery,
         setSearchQuery,
+        nextPageToken,
+        setNextPageToken,
+
+        // View
+        viewMode,
+        setViewMode,
 
         // Mode
         activeMode,
@@ -189,6 +210,18 @@ export function AppProvider({ children }) {
         // Panels
         activePanel,
         setActivePanel,
+
+        // Favorites inline view
+        showingFavorites,
+        setShowingFavorites,
+
+        // Map sync
+        highlightedMarkerId,
+        setHighlightedMarkerId,
+
+        // Mobile
+        mobileMenuOpen,
+        setMobileMenuOpen,
 
         // Favorites
         favorites,

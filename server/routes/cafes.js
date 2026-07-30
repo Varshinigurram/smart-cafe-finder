@@ -60,40 +60,42 @@ function enrichCafe(place, userLat, userLng) {
 
 // GET /api/cafes/nearby
 router.get('/nearby', placesLimiter, async (req, res) => {
-  const { lat, lng, radius = 1500, keyword = '', useCase = '' } = req.query;
+  const { lat, lng, radius = 1500, keyword = '', useCase = '', pagetoken = '' } = req.query;
 
-  if (!lat || !lng) {
+  if (!pagetoken && (!lat || !lng)) {
     return res.status(400).json({ error: 'lat and lng are required' });
   }
 
-  const cacheKey = cacheService.buildKey(lat, lng, radius, keyword || 'cafe');
+  const cacheKey = pagetoken ? `nearby_page_${pagetoken}` : cacheService.buildKey(lat, lng, radius, keyword || 'cafe');
   const cached = cacheService.get(cacheKey);
   if (cached) {
     console.log(`✅ Cache HIT: ${cacheKey}`);
-    // Re-enrich with scores (scores depend on openNow which can change)
-    const enriched = cached.map(c => ({
+    const enriched = cached.results.map(c => ({
       ...c,
       scores: scoreCafe({ rating: c.rating, userRatingsTotal: c.userRatingsTotal, priceLevel: c.priceLevel, openNow: c.openNow }),
     }));
 
-    // Sort by useCase score if provided
     if (useCase) {
       const modeKey = useCase.toLowerCase();
       enriched.sort((a, b) => (b.scores?.[modeKey] || 0) - (a.scores?.[modeKey] || 0));
     }
 
-    return res.json({ results: enriched, cached: true, count: enriched.length });
+    return res.json({ results: enriched, nextPageToken: cached.nextPageToken, cached: true, count: enriched.length });
   }
 
   console.log(`❌ Cache MISS: ${cacheKey}`);
   try {
     const params = {
-      location: `${lat},${lng}`,
-      radius,
-      type: 'cafe',
       key: process.env.GOOGLE_PLACES_API_KEY,
     };
-    if (keyword) params.keyword = keyword;
+    if (pagetoken) {
+      params.pagetoken = pagetoken;
+    } else {
+      params.location = `${lat},${lng}`;
+      params.radius = radius;
+      params.type = 'cafe';
+      if (keyword) params.keyword = keyword;
+    }
 
     const response = await axios.get(`${PLACES_BASE}/nearbysearch/json`, { params });
 
@@ -102,18 +104,22 @@ router.get('/nearby', placesLimiter, async (req, res) => {
     }
 
     const rawResults = response.data.results || [];
-    // Cache the raw enriched results (without useCase sorting)
-    const enriched = rawResults.map(p => enrichCafe(p, parseFloat(lat), parseFloat(lng)));
-    cacheService.set(cacheKey, enriched);
+    // User lat/lng might not be provided for next pages, default to 0 if pagetoken is used without lat/lng
+    const userLat = lat ? parseFloat(lat) : 0;
+    const userLng = lng ? parseFloat(lng) : 0;
+    
+    const enriched = rawResults.map(p => enrichCafe(p, userLat, userLng));
+    const nextPageToken = response.data.next_page_token || null;
+    
+    cacheService.set(cacheKey, { results: enriched, nextPageToken });
 
-    // Sort by useCase if provided
     const sorted = [...enriched];
     if (useCase) {
       const modeKey = useCase.toLowerCase();
       sorted.sort((a, b) => (b.scores?.[modeKey] || 0) - (a.scores?.[modeKey] || 0));
     }
 
-    return res.json({ results: sorted, cached: false, count: sorted.length });
+    return res.json({ results: sorted, nextPageToken, cached: false, count: sorted.length });
   } catch (err) {
     console.error('Places Nearby error:', err.message);
     return res.status(500).json({ error: 'Failed to fetch nearby cafes' });

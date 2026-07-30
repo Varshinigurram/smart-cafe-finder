@@ -7,9 +7,7 @@ server/node_modules/
 client/.env
 server/.env
 .env
-SmartCafeFinder.docx
-SmartCafeFinder_PRD.docx
-SmartCafeFinder_DRD.docx
+*.docx
 
 # Build output
 client/dist/

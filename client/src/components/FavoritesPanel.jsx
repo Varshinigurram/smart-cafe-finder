@@ -1,51 +1,67 @@
 import React, { useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import CafeCard from './CafeCard';
-import { SkeletonCard } from './LoadingSpinner';
 
 export default function FavoritesPanel() {
-  const { activePanel, setActivePanel, favorites, loadFavorites } = useApp();
-
-  const isOpen = activePanel === 'favorites';
+  const {
+    showingFavorites, setShowingFavorites,
+    favorites, loadFavorites, setHighlightedMarkerId,
+  } = useApp();
 
   useEffect(() => {
-    if (isOpen) loadFavorites();
-  }, [isOpen, loadFavorites]);
+    if (showingFavorites) loadFavorites();
+  }, [showingFavorites, loadFavorites]);
+
+  const handleClose = () => setShowingFavorites(false);
+
+  const handleHover = (placeId) => setHighlightedMarkerId(placeId);
+
+  if (!showingFavorites) return null;
 
   return (
-    <div className={`drawer ${isOpen ? 'open' : ''}`}>
-      <div className="drawer-header">
-        <h2 className="flex items-center gap-8">
-          <span style={{ color: '#e05c5c' }}>♥</span> Your Favorites
-        </h2>
-        <button className="btn-icon" onClick={() => setActivePanel(null)}>
-          ✕
-        </button>
-      </div>
-
-      <div className="drawer-body">
-        {favorites.length === 0 ? (
-          <div
-            style={{
-              textAlign: 'center',
-              padding: '40px 16px',
-              color: 'var(--brown-light)',
-            }}
+    <div className="drawer open" style={{ zIndex: 150 }}>
+      <div className="drawer-header" style={{ marginTop: 0, padding: '16px 20px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <button
+            className="btn btn-ghost"
+            onClick={handleClose}
+            style={{ padding: '6px 12px', fontSize: '0.82rem', color: 'var(--caramel)' }}
           >
-            <div style={{ fontSize: '2.5rem', marginBottom: 16 }}>💔</div>
-            <p>No favorites yet!</p>
-            <p style={{ fontSize: '0.85rem', marginTop: 8 }}>
-              Click the heart icon on any cafe to save it here for later.
+            ← Back
+          </button>
+          <span style={{ fontSize: '1.1rem', color: '#e05c5c' }}>♥</span>
+          <span className="font-serif" style={{ fontSize: '1rem', color: 'var(--amber)', fontWeight: 600 }}>
+            Saved Cafes
+          </span>
+          {favorites.length > 0 && (
+            <span className="badge badge-pink" style={{ fontSize: '0.6rem' }}>
+              {favorites.length}
+            </span>
+          )}
+        </div>
+      </div>
+      <div className="drawer-body" style={{ padding: '12px 16px' }}>
+        {favorites.length === 0 ? (
+          <div style={{
+            padding: '48px 20px', textAlign: 'center',
+            background: 'rgba(255,255,255,0.02)',
+            borderRadius: 'var(--radius-lg)', border: '1px solid var(--glass-border)',
+          }}>
+            <div style={{ fontSize: '3rem', marginBottom: 16 }} className="animate-float">💔</div>
+            <h3 style={{ fontSize: '1.1rem', marginBottom: 8, color: 'var(--amber)' }}>No saved cafes yet</h3>
+            <p style={{ fontSize: '0.88rem', color: 'var(--brown-light)', lineHeight: 1.5 }}>
+              Click <span style={{ color: '#e05c5c' }}>♡</span> on any cafe to save it here
             </p>
           </div>
         ) : (
           <div>
-            <p className="text-sm" style={{ color: 'var(--brown-light)', marginBottom: 16 }}>
-              You have {favorites.length} saved{' '}
-              {favorites.length === 1 ? 'cafe' : 'cafes'}.
-            </p>
             {favorites.map((cafe) => (
-              <CafeCard key={cafe.placeId} cafe={cafe} />
+              <CafeCard
+                key={cafe.placeId}
+                cafe={cafe}
+                compact={true}
+                onHover={handleHover}
+              />
             ))}
           </div>
         )}

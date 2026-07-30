@@ -9,41 +9,49 @@ function getSessionCacheKey(lat, lng, radius) {
 }
 
 export function useCafes() {
-  const { setCafes, setLoading, setError, activeMode } = useApp();
+  const { cafes, setCafes, setNextPageToken, setLoading, setError, activeMode } = useApp();
 
   const fetchNearby = useCallback(
-    async (lat, lng, radius = 1500) => {
+    async (lat, lng, radius = 1500, pagetoken = '') => {
       const key = getSessionCacheKey(lat, lng, radius);
-      const cached = sessionStorage.getItem(key);
-
-      if (cached) {
-        try {
-          const { data, timestamp } = JSON.parse(cached);
-          if (Date.now() - timestamp < SESSION_CACHE_TTL) {
-            setCafes(data);
-            return;
-          }
-        } catch (_) {
-          // Stale/corrupt cache — fall through
+      // Skip cache if we are loading next page
+      if (!pagetoken) {
+        const cached = sessionStorage.getItem(key);
+        if (cached) {
+          try {
+            const { data, nextPageToken, timestamp } = JSON.parse(cached);
+            if (Date.now() - timestamp < SESSION_CACHE_TTL) {
+              setCafes(data);
+              setNextPageToken(nextPageToken);
+              return;
+            }
+          } catch (_) {}
         }
       }
 
-      setLoading(true);
+      // Don't show full loading spinner for pagetoken (handled locally in component usually)
+      if (!pagetoken) setLoading(true);
       setError(null);
       try {
-        const { data } = await cafeApi.getNearby(lat, lng, radius, '', activeMode);
-        setCafes(data.results || []);
-        sessionStorage.setItem(
-          key,
-          JSON.stringify({ data: data.results, timestamp: Date.now() })
-        );
+        const { data } = await cafeApi.getNearby(lat, lng, radius, '', activeMode, pagetoken);
+        
+        const newResults = pagetoken ? [...cafes, ...(data.results || [])] : (data.results || []);
+        setCafes(newResults);
+        setNextPageToken(data.nextPageToken || null);
+        
+        if (!pagetoken) {
+          sessionStorage.setItem(
+            key,
+            JSON.stringify({ data: data.results, nextPageToken: data.nextPageToken || null, timestamp: Date.now() })
+          );
+        }
       } catch (err) {
         setError(err.message || 'Failed to load cafes');
       } finally {
-        setLoading(false);
+        if (!pagetoken) setLoading(false);
       }
     },
-    [setCafes, setLoading, setError, activeMode]
+    [cafes, setCafes, setNextPageToken, setLoading, setError, activeMode]
   );
 
   const fetchSearch = useCallback(
